@@ -99,9 +99,9 @@ async function testChatOwnershipQueries(url: string): Promise<boolean> {
     }
 
     // Verify user_id FK is removed
-    const userIdColumn = columns.find(
-      (c: { column_name: string }) => c.column_name === "user_id",
-    );
+    const userIdColumn = (
+      columns as unknown as Array<{ column_name: string }>
+    ).find((c) => c.column_name === "user_id");
     if (userIdColumn) {
       console.log(
         "    ⚠️  user_id column still exists (migration not applied?)",

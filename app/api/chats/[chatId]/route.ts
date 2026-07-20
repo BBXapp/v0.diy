@@ -18,16 +18,11 @@ export async function GET(
       );
     }
 
-    if (session?.user?.id) {
-      const ownership = await getChatOwnership({ v0ChatId: chatId });
+    // For solo app: verify chat exists (no user_id check needed)
+    const ownership = await getChatOwnership({ v0ChatId: chatId });
 
-      if (!ownership) {
-        return NextResponse.json({ error: "Chat not found" }, { status: 404 });
-      }
-
-      if (ownership.user_id !== session.user.id) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+    if (!ownership) {
+      return NextResponse.json({ error: "Chat not found" }, { status: 404 });
     }
 
     const v0Client = await getUserV0Client(session).catch((error) => {

@@ -25,12 +25,10 @@ export async function PATCH(
       );
     }
 
+    // For solo app: verify chat exists (no user_id check needed)
     const ownership = await getChatOwnership({ v0ChatId: chatId });
-    if (!ownership || ownership.user_id !== session.user.id) {
-      return NextResponse.json(
-        { error: "Chat not found or access denied" },
-        { status: 404 },
-      );
+    if (!ownership) {
+      return NextResponse.json({ error: "Chat not found" }, { status: 404 });
     }
 
     const { privacy } = await request.json();
