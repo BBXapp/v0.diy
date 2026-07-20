@@ -1,6 +1,10 @@
 import type { InferSelectModel } from "drizzle-orm";
 import { pgTable, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 
+/**
+ * Users table (kept for backward compatibility and future multi-user support)
+ * For solo app usage: this table can remain unused
+ */
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().notNull().defaultRandom(),
   email: varchar("email", { length: 64 }).notNull(),
@@ -13,20 +17,21 @@ export const users = pgTable("users", {
 
 export type User = InferSelectModel<typeof users>;
 
-// Simple ownership mapping for v0 chats
-// The actual chat data lives in v0 API, we just track who owns what
+/**
+ * Chat ownerships table (simplified for solo app)
+ * Stores mapping of v0 chat IDs for personal use
+ * Removed user_id FK to support single-user operation
+ */
 export const chat_ownerships = pgTable(
   "chat_ownerships",
   {
     id: uuid("id").primaryKey().notNull().defaultRandom(),
     v0_chat_id: varchar("v0_chat_id", { length: 255 }).notNull(), // v0 API chat ID
-    user_id: uuid("user_id")
-      .notNull()
-      .references(() => users.id),
+    // Removed user_id: solo app doesn't need multi-user tracking
     created_at: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => ({
-    // Ensure each v0 chat can only be owned by one user
+    // Ensure each v0 chat ID is unique
     unique_v0_chat: unique().on(table.v0_chat_id),
   }),
 );

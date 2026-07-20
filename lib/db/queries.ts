@@ -182,20 +182,20 @@ export async function getUserV0ApiKey({
   });
 }
 
-/** Creates a mapping between a v0 chat ID and a user ID. */
+/** Creates a mapping for a v0 chat ID (simplified version for solo app). */
 export async function createChatOwnership({
   v0ChatId,
   userId,
 }: {
   v0ChatId: string;
-  userId: string;
+  userId?: string; // Optional for solo app
 }) {
   try {
     return await getDb()
       .insert(chat_ownerships)
       .values({
         v0_chat_id: v0ChatId,
-        user_id: userId,
+        // user_id omitted for solo app usage
       })
       .onConflictDoNothing({ target: chat_ownerships.v0_chat_id });
   } catch (error) {
@@ -222,18 +222,37 @@ export async function getChatOwnership({ v0ChatId }: { v0ChatId: string }) {
 export async function getChatIdsByUserId({
   userId,
 }: {
-  userId: string;
+  userId?: string; // Optional for solo app
 }): Promise<string[]> {
   try {
+    // For solo app: ignore userId and return all chats
+    // For multi-user: userId is present but not used in simplified schema
     const ownerships = await getDb()
       .select({ v0ChatId: chat_ownerships.v0_chat_id })
       .from(chat_ownerships)
-      .where(eq(chat_ownerships.user_id, userId))
       .orderBy(desc(chat_ownerships.created_at));
 
     return ownerships.map((o: { v0ChatId: string }) => o.v0ChatId);
   } catch (error) {
-    console.error("Failed to get chat IDs by user from database");
+    console.error("Failed to get chat IDs from database");
+    throw error;
+  }
+}
+
+/**
+ * Gets all chat IDs (simplified for solo app - no user filtering)
+ * Use this when you don't have a userId
+ */
+export async function getAllChatIds(): Promise<string[]> {
+  try {
+    const ownerships = await getDb()
+      .select({ v0ChatId: chat_ownerships.v0_chat_id })
+      .from(chat_ownerships)
+      .orderBy(desc(chat_ownerships.created_at));
+
+    return ownerships.map((o: { v0ChatId: string }) => o.v0ChatId);
+  } catch (error) {
+    console.error("Failed to get all chat IDs from database");
     throw error;
   }
 }
@@ -251,14 +270,14 @@ export async function deleteChatOwnership({ v0ChatId }: { v0ChatId: string }) {
 }
 
 /**
- * Gets the number of chats created by a user in the specified time window.
- * Used for rate limiting authenticated users.
+ * Gets the number of chats created in the specified time window (simplified for solo app).
+ * Note: For solo app, userId parameter is kept for backward compatibility but not used
  */
 export async function getChatCountByUserId({
   userId,
   differenceInHours,
 }: {
-  userId: string;
+  userId?: string; // Optional for solo app
   differenceInHours: number;
 }): Promise<number> {
   try {
@@ -267,16 +286,35 @@ export async function getChatCountByUserId({
     const [stats] = await getDb()
       .select({ count: count(chat_ownerships.id) })
       .from(chat_ownerships)
-      .where(
-        and(
-          eq(chat_ownerships.user_id, userId),
-          gte(chat_ownerships.created_at, hoursAgo),
-        ),
-      );
+      .where(gte(chat_ownerships.created_at, hoursAgo));
 
     return stats?.count || 0;
   } catch (error) {
-    console.error("Failed to get chat count by user from database");
+    console.error("Failed to get chat count from database");
+    throw error;
+  }
+}
+
+/**
+ * Gets the number of chats created in the specified time window (no user filtering).
+ * Simplified version for solo app.
+ */
+export async function getAllChatCountByTime({
+  differenceInHours,
+}: {
+  differenceInHours: number;
+}): Promise<number> {
+  try {
+    const hoursAgo = new Date(Date.now() - differenceInHours * 60 * 60 * 1000);
+
+    const [stats] = await getDb()
+      .select({ count: count(chat_ownerships.id) })
+      .from(chat_ownerships)
+      .where(gte(chat_ownerships.created_at, hoursAgo));
+
+    return stats?.count || 0;
+  } catch (error) {
+    console.error("Failed to get chat count from database");
     throw error;
   }
 }

@@ -9,26 +9,43 @@ config({
 });
 
 const runMigrate = async () => {
-  if (!process.env.POSTGRES_URL) {
+  // Determine which database URL to use based on DATABASE_PROVIDER
+  const databaseProvider = process.env.DATABASE_PROVIDER || "neon";
+  let databaseUrl: string | undefined;
+
+  if (databaseProvider === "supabase") {
+    databaseUrl = process.env.SUPABASE_POSTGRES_URL;
+  } else {
+    // Default to Neon
+    databaseUrl = process.env.NEON_POSTGRES_URL;
+  }
+
+  // Fallback to legacy POSTGRES_URL
+  if (!databaseUrl) {
+    databaseUrl = process.env.POSTGRES_URL;
+  }
+
+  if (!databaseUrl) {
     console.log(
-      "POSTGRES_URL is not defined in .env.local or .env, skipping migrations",
+      "No database URL found. Set NEON_POSTGRES_URL, SUPABASE_POSTGRES_URL, or POSTGRES_URL",
     );
+    console.log("Skipping migrations");
     process.exit(0);
   }
 
-  const connection = postgres(process.env.POSTGRES_URL, { max: 1 });
-
+  const connection = postgres(databaseUrl, { max: 1 });
   const db = drizzle(connection);
 
-  console.log("⏳ Running migrations...");
-
+  console.log(`⏳ Running migrations on ${databaseProvider}...`);
   const start = Date.now();
 
   await migrate(db, { migrationsFolder: "lib/db/migrations" });
 
   const end = Date.now();
 
-  console.log("✅ Migrations completed in", end - start, "ms");
+  console.log(
+    `✅ Migrations completed on ${databaseProvider} in ${end - start}ms`,
+  );
 
   process.exit(0);
 };
